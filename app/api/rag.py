@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.security import require_api_key
 from app.models.database import get_db
 from app.models.schemas import QueryRequest, QueryResponse, SearchResponse
-from app.services.rag import answer_question, semantic_search
+from app.services.rag import answer_question, hybrid_search
 
 router = APIRouter(prefix="/rag", tags=["rag"], dependencies=[Depends(require_api_key)])
 
@@ -26,7 +26,7 @@ def search_documents(
     document_id: str | None = None,
     db: Session = Depends(get_db),
 ) -> dict:
-    return {"results": semantic_search(db, query=query, top_k=top_k, document_id=document_id)}
+    return {"results": hybrid_search(db, query=query, top_k=top_k, document_id=document_id)}
 
 
 @router.post("/summarize", response_model=QueryResponse)

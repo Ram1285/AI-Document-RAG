@@ -2,7 +2,7 @@
 
 A minimal, resume-worthy AI document processing and Retrieval-Augmented Generation platform.
 
-The project demonstrates a practical retrieval-augmented generation pipeline: document text extraction, E5 embeddings, FAISS semantic retrieval, and local Ollama answer generation.
+The project demonstrates a practical retrieval-augmented generation pipeline: document text extraction, E5 dense embeddings, BM25 sparse retrieval, reciprocal-rank fusion, and local Ollama answer generation.
 
 ## Features
 
@@ -12,7 +12,8 @@ The project demonstrates a practical retrieval-augmented generation pipeline: do
 - Extract clean text from PDFs with PyMuPDF and DOCX files with python-docx.
 - Split extracted text into overlapping chunks.
 - Generate embeddings with E5 (`intfloat/e5-small-v2`) through Sentence Transformers.
-- Store vectors in FAISS.
+- Store dense vectors in FAISS and retrieve lexical matches with BM25.
+- Fuse dense and sparse rankings with reciprocal-rank fusion (RRF).
 - Store document and chunk metadata in SQLAlchemy models.
 - Use SQLite locally or PostgreSQL/RDS in cloud deployment.
 - Generate answers with a local Ollama model by default, with optional GPT-4o fallback.
@@ -31,8 +32,8 @@ User / Swagger UI
   -> Local storage or AWS S3
   -> Text extraction
   -> Chunking
-  -> E5 embeddings
-  -> FAISS vector store
+  -> E5 dense retrieval via FAISS + BM25 sparse retrieval
+  -> Reciprocal-rank fusion combines both rankings
   -> RAG pipeline
   -> Ollama local model (primary)
   -> Optional GPT-4o fallback
@@ -47,7 +48,7 @@ app/
   api/              # FastAPI routes
   core/             # config and security
   models/           # SQLAlchemy entities and Pydantic schemas
-  services/         # extraction, chunking, embeddings, FAISS, RAG, S3
+  services/         # extraction, chunking, E5, FAISS, BM25, hybrid RAG, S3
 data/
   uploads/          # local uploaded documents
   processed/        # reserved for extracted text artifacts
@@ -130,7 +131,7 @@ AWS_REGION=
 AWS_S3_BUCKET=
 ```
 
-The embedding model is `intfloat/e5-small-v2`. The app prefixes questions with `query:` and document chunks with `passage:` as required for E5 retrieval. The first use downloads the model. Existing chunks are automatically re-embedded into a separate model-specific FAISS index the next time a question is asked or a document is processed.
+The dense embedding model is `intfloat/e5-small-v2`. The app prefixes questions with `query:` and document chunks with `passage:` as required for E5 retrieval. BM25 ranks chunks by keyword overlap with term-frequency and document-length weighting. RRF combines the dense and sparse ranked lists so neither model's raw score scale dominates. The first use downloads E5. Existing chunks are automatically re-embedded into a separate model-specific FAISS index the next time a question is asked or a document is processed.
 
 Ollama is the primary answer model and runs locally. The default `llama3.2:1b` is a smaller, faster option; change `OLLAMA_MODEL` to `llama3.2` for the larger 3B model. The app keeps Ollama loaded for 30 minutes and limits answer generation to 192 tokens. If Ollama is unavailable, GPT-4o is used only when `OPENAI_API_KEY` is configured; that fallback sends the question and retrieved document text to OpenAI and may incur API charges. If no key is configured or GPT-4o also fails, the app selects relevant sentences locally from the retrieved chunks.
 

@@ -1,4 +1,6 @@
 import re
+from collections import Counter
+from math import log
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -11,6 +13,81 @@ from app.services.repository import get_chunk, replace_chunks, update_document_p
 from app.services.text_extraction import extract_text_by_page
 from app.services.vector_store import FaissVectorStore
 from app.models.entities import Chunk
+
+_TOKEN_PATTERN = re.compile(r"\w+", re.UNICODE)
+_BM25_K1 = 1.5
+_BM25_B = 0.75
+_RRF_K = 60
+
+
+def _tokenize(text: str) -> list[str]:
+    return _TOKEN_PATTERN.findall(text.casefold())
+
+
+def _bm25_search(
+    db: Session,
+    query: str,
+    top_n: int,
+    document_id: str | None = None,
+) -> list[dict]:
+    chunk_query = db.query(Chunk)
+    if document_id:
+        chunk_query = chunk_query.filter(Chunk.document_id == document_id)
+    chunks = chunk_query.all()
+    query_terms = set(_tokenize(query))
+    if not chunks or not query_terms:
+        return []
+
+    tokenized_chunks = [_tokenize(chunk.text) for chunk in chunks]
+    nonempty_lengths = [len(tokens) for tokens in tokenized_chunks]
+    average_length = sum(nonempty_lengths) / len(nonempty_lengths) if nonempty_lengths else 0
+    if average_length == 0:
+        return []
+
+    document_frequency = Counter(
+        term
+        for tokens in tokenized_chunks
+        for term in set(tokens)
+    )
+    inverse_document_frequency = {
+        term: log(1 + (len(chunks) - document_frequency[term] + 0.5) / (document_frequency[term] + 0.5))
+        for term in query_terms
+        if document_frequency[term]
+    }
+
+    scored_chunks = []
+    for chunk, tokens in zip(chunks, tokenized_chunks):
+        term_frequencies = Counter(tokens)
+        length_normalization = _BM25_K1 * (
+            1 - _BM25_B + _BM25_B * len(tokens) / average_length
+        )
+        score = sum(
+            inverse_document_frequency.get(term, 0.0)
+            * term_frequencies[term]
+            * (_BM25_K1 + 1)
+            / (term_frequencies[term] + length_normalization)
+            for term in query_terms
+        )
+        if score > 0:
+            scored_chunks.append(
+                {
+                    "chunk_id": chunk.id,
+                    "score": score,
+                }
+            )
+
+    return sorted(scored_chunks, key=lambda item: item["score"], reverse=True)[:top_n]
+
+
+def _reciprocal_rank_fusion(dense_results: list[dict], sparse_results: list[dict], top_k: int) -> list[dict]:
+    fused_scores: dict[str, float] = {}
+    for results in (dense_results, sparse_results):
+        for rank, result in enumerate(results, start=1):
+            chunk_id = result["chunk_id"]
+            fused_scores[chunk_id] = fused_scores.get(chunk_id, 0.0) + 1 / (_RRF_K + rank)
+
+    ranked_ids = sorted(fused_scores, key=fused_scores.get, reverse=True)[:top_k]
+    return [{"chunk_id": chunk_id, "score": fused_scores[chunk_id]} for chunk_id in ranked_ids]
 
 
 def _get_vector_store(settings) -> FaissVectorStore:
@@ -69,12 +146,15 @@ def process_document(db: Session, document_id: str, file_path: str) -> dict:
     return {"page_count": len(pages), "chunk_count": len(chunks)}
 
 
-def semantic_search(db: Session, query: str, top_k: int, document_id: str | None = None) -> list[dict]:
+def hybrid_search(db: Session, query: str, top_k: int, document_id: str | None = None) -> list[dict]:
     settings = get_settings()
     vector_store = _get_vector_store(settings)
     _ensure_indexed(db, vector_store)
     query_vector = embed_texts([query], is_query=True)
-    results = vector_store.search(query_vector, top_k, document_id)
+    candidate_count = max(top_k * 5, 20)
+    dense_results = vector_store.search(query_vector, candidate_count, document_id)
+    sparse_results = _bm25_search(db, query, candidate_count, document_id)
+    results = _reciprocal_rank_fusion(dense_results, sparse_results, top_k)
 
     enriched = []
     for result in results:
@@ -101,7 +181,7 @@ async def answer_question(
     top_k: int,
     document_id: str | None = None,
 ) -> dict:
-    sources = semantic_search(db, query=question, top_k=top_k, document_id=document_id)
+    sources = hybrid_search(db, query=question, top_k=top_k, document_id=document_id)
     context = "\n\n".join(
         (
             f"Source {index + 1} (page {source['page_number'] or 'n/a'}, "

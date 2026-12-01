@@ -180,8 +180,16 @@ async def answer_question(
     question: str,
     top_k: int,
     document_id: str | None = None,
+    history: list[dict] | None = None,
 ) -> dict:
-    sources = hybrid_search(db, query=question, top_k=top_k, document_id=document_id)
+    history = history or []
+    recent_context = [
+        message["content"][:300]
+        for message in history[-4:]
+        if message.get("role") in {"user", "assistant"}
+    ]
+    retrieval_query = " ".join([question, *recent_context])
+    sources = hybrid_search(db, query=retrieval_query, top_k=top_k, document_id=document_id)
     context = "\n\n".join(
         (
             f"Source {index + 1} (page {source['page_number'] or 'n/a'}, "
@@ -189,5 +197,5 @@ async def answer_question(
         )
         for index, source in enumerate(sources)
     )
-    answer = await generate_answer(question, context)
+    answer = await generate_answer(question, context, history=history)
     return {"answer": answer, "sources": sources}

@@ -61,11 +61,14 @@
     textarea:focus, .file-picker:focus-visible { border-color: #78a391; box-shadow: 0 0 0 3px #326b5915; }
     #answer-card { display: none; margin-top: 18px; padding: 17px; border: 1px solid var(--line); border-radius: 11px; background: #fbfcfd; }
     #answer-card.visible { display: block; }
-    .answer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
     .answer-label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-    .copy-button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: white; color: #566577; font-size: 12px; font-weight: 600; }
-    .copy-button:hover:not(:disabled) { border-color: #b9c6d2; background: #f3f5f7; color: var(--ink); }
-    #answer { color: var(--ink); }
+    #answer { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; color: var(--ink); }
+    .chat-message { max-width: 92%; padding: 11px 14px; border-radius: 12px; }
+    .chat-message.user { align-self: flex-end; background: var(--soft-green); }
+    .chat-message.assistant { align-self: flex-start; background: white; border: 1px solid var(--line); }
+    .chat-role { margin-bottom: 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+    .message-content { overflow-wrap: anywhere; }
+    .chat-message.pending { color: var(--muted); font-style: italic; }
     #answer p { margin: 0 0 12px; }
     #answer p:last-child { margin-bottom: 0; }
     #answer h3, #answer h4, #answer h5 { margin: 18px 0 8px; color: #2b3a47; line-height: 1.3; letter-spacing: -.01em; }
@@ -79,13 +82,6 @@
     #answer strong { color: #22303d; font-weight: 650; }
     #answer code { padding: 1px 5px; border-radius: 4px; background: #edf0f3; color: #33475a; font-size: 13px; }
     #answer .cite { display: inline-block; margin-left: 2px; color: var(--accent-dark); font-size: 11px; font-weight: 650; vertical-align: super; }
-    details { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
-    summary { color: #566577; font-size: 13px; cursor: pointer; }
-    .source { margin-top: 10px; padding: 11px 12px; border-left: 2px solid #9ab7a7; border-radius: 0 8px 8px 0; background: white; color: #596778; font-size: 13px; }
-    .source-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 6px; }
-    .source-title { overflow: hidden; max-width: 100%; color: #33475a; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-    .source-meta { flex: 0 0 auto; color: #7b8a9a; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
-    .source-text { line-height: 1.5; white-space: pre-wrap; }
     footer { margin-top: 18px; color: #8a96a5; text-align: center; font-size: 12px; }
     @media (max-width: 560px) {
       main { padding-top: 32px; }
@@ -137,15 +133,8 @@
         <p class="hint">Press Enter to ask · Shift+Enter for a new line</p>
       </form>
       <div id="answer-card" aria-live="polite">
-        <div class="answer-head">
-          <div class="answer-label">Answer</div>
-          <button type="button" class="copy-button" id="copy-answer">Copy</button>
-        </div>
+        <div class="answer-label">Conversation</div>
         <div id="answer"></div>
-        <details id="sources-details">
-          <summary id="sources-summary">Sources</summary>
-          <div id="sources"></div>
-        </details>
       </div>
       <div id="query-notice" class="notice" role="status" aria-live="polite"></div>
     </section>
@@ -162,9 +151,8 @@
     const questionInput = document.getElementById('question-input');
     const askButton = document.getElementById('ask-button');
     const answerCard = document.getElementById('answer-card');
-    const copyButton = document.getElementById('copy-answer');
     let activeDocumentId = null;
-    let lastAnswer = '';
+    const conversation = [];
 
     function escapeHtml(text) {
       const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -262,16 +250,22 @@
       }
     }
 
-    copyButton.addEventListener('click', async () => {
-      if (!lastAnswer) return;
-      try {
-        await navigator.clipboard.writeText(lastAnswer);
-        copyButton.textContent = 'Copied';
-        setTimeout(() => { copyButton.textContent = 'Copy'; }, 1600);
-      } catch {
-        copyButton.textContent = 'Copy failed';
-      }
-    });
+    function appendMessage(role, content, pending = false) {
+      const message = document.createElement('article');
+      message.className = `chat-message ${role}${pending ? ' pending' : ''}`;
+      const label = document.createElement('div');
+      label.className = 'chat-role';
+      label.textContent = role === 'user' ? 'You' : 'Assistant';
+      const body = document.createElement('div');
+      body.className = 'message-content';
+      if (role === 'assistant' && !pending) body.innerHTML = renderMarkdown(content);
+      else body.textContent = content;
+      message.append(label, body);
+      document.getElementById('answer').appendChild(message);
+      answerCard.classList.add('visible');
+      message.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return message;
+    }
 
     questionInput.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
@@ -288,6 +282,8 @@
       documentCard.classList.remove('visible');
       askForm.classList.remove('enabled');
       answerCard.classList.remove('visible');
+      document.getElementById('answer').replaceChildren();
+      conversation.length = 0;
       activeDocumentId = null;
 
       try {
@@ -321,53 +317,33 @@
       askButton.disabled = true;
       askButton.textContent = 'Thinking…';
       document.getElementById('query-notice').className = 'notice';
-      answerCard.classList.remove('visible');
+      const userMessage = appendMessage('user', question);
+      const pendingMessage = appendMessage('assistant', 'Thinking…', true);
 
       try {
         const response = await fetch('/rag/query', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question, document_id: activeDocumentId, top_k: 4 })
+          body: JSON.stringify({
+            question,
+            document_id: activeDocumentId,
+            top_k: 4,
+            history: conversation.slice(-8)
+          })
         });
         if (!response.ok) throw new Error(await readError(response));
         const result = await response.json();
-        lastAnswer = result.answer;
-        document.getElementById('answer').innerHTML = renderMarkdown(result.answer);
-        const sources = document.getElementById('sources');
-        sources.replaceChildren();
-        result.sources.forEach((source, index) => {
-          const item = document.createElement('div');
-          item.className = 'source';
-
-          const head = document.createElement('div');
-          head.className = 'source-head';
-          const title = document.createElement('span');
-          title.className = 'source-title';
-          title.textContent = `${index + 1}. ${source.filename}`;
-
-          const meta = document.createElement('span');
-          meta.className = 'source-meta';
-          const details = [];
-          if (source.page_number) details.push(`page ${source.page_number}`);
-          if (typeof source.score === 'number') {
-            details.push(`${Math.round(Math.max(0, Math.min(1, source.score)) * 100)}% match`);
-          }
-          meta.textContent = details.join(' · ');
-
-          const text = document.createElement('div');
-          text.className = 'source-text';
-          text.textContent = source.text;
-
-          head.append(title, meta);
-          item.append(head, text);
-          sources.appendChild(item);
-        });
-        document.getElementById('sources-summary').textContent = `Sources (${result.sources.length})`;
-        document.getElementById('sources-details').style.display = result.sources.length ? 'block' : 'none';
-        document.getElementById('sources-details').open = false;
-        copyButton.textContent = 'Copy';
-        answerCard.classList.add('visible');
+        pendingMessage.remove();
+        appendMessage('assistant', result.answer);
+        conversation.push(
+          { role: 'user', content: question },
+          { role: 'assistant', content: result.answer }
+        );
+        if (conversation.length > 8) conversation.splice(0, conversation.length - 8);
+        questionInput.value = '';
       } catch (error) {
+        userMessage.remove();
+        pendingMessage.remove();
         showNotice(document.getElementById('query-notice'), error.message || 'Could not get an answer.', 'error');
       } finally {
         askButton.disabled = false;

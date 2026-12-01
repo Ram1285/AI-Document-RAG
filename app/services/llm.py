@@ -16,12 +16,24 @@ _SYSTEM_PROMPT = (
 )
 
 
-async def generate_answer(question: str, context: str) -> str:
+async def generate_answer(
+    question: str,
+    context: str,
+    history: list[dict] | None = None,
+) -> str:
     settings = get_settings()
-    messages = [
-        {"role": "system", "content": _SYSTEM_PROMPT},
-        {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"},
-    ]
+    messages = [{"role": "system", "content": _SYSTEM_PROMPT}]
+    messages.extend(
+        {"role": turn["role"], "content": turn["content"][:3000]}
+        for turn in (history or [])[-8:]
+        if turn.get("role") in {"user", "assistant"}
+    )
+    messages.append(
+        {
+            "role": "user",
+            "content": f"Retrieved document context:\n{context}\n\nCurrent question: {question}",
+        }
+    )
 
     # Ollama is the primary provider and runs on the user's machine.
     try:

@@ -1,14 +1,16 @@
-# AI Document Processing and RAG Platform
+# DocuChat — AI Document Processing and RAG Platform
 
-A minimal, resume-worthy AI document processing and Retrieval-Augmented Generation platform.
+A grounded document Q&A platform with an editorial React studio and a FastAPI retrieval backend.
 
 The project demonstrates a practical retrieval-augmented generation pipeline: document text extraction, E5 dense embeddings, BM25 sparse retrieval, reciprocal-rank fusion, and local Ollama answer generation.
 
 ## Features
 
 - Upload PDF and DOCX documents.
+- Remove documents from the shelf, including their stored files and indexed passages.
 - Store files locally during development.
 - Optionally upload files to AWS S3 when `AWS_S3_BUCKET` is configured.
+- Use a persisted light or dark theme in the React studio.
 - Extract clean text from PDFs with PyMuPDF and DOCX files with python-docx.
 - Split extracted text into overlapping chunks.
 - Generate embeddings with E5 (`intfloat/e5-small-v2`) through Sentence Transformers.
@@ -28,7 +30,7 @@ The project demonstrates a practical retrieval-augmented generation pipeline: do
 ## Architecture
 
 ```text
-User / Swagger UI
+React studio (Vite) / Swagger UI
   -> FastAPI
   -> Local storage or AWS S3
   -> Text extraction
@@ -50,6 +52,10 @@ app/
   core/             # config and security
   models/           # SQLAlchemy entities and Pydantic schemas
   services/         # extraction, chunking, E5, FAISS, BM25, hybrid RAG, S3
+  static/           # built React studio served by FastAPI
+frontend/
+  src/              # React components, styles, API client
+  public/           # favicon and static assets
 data/
   uploads/          # local uploaded documents
   processed/        # reserved for extracted text artifacts
@@ -66,6 +72,16 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
+
+Build the React studio once (Node 22+):
+
+```bash
+cd frontend
+npm ci
+npm run build
+```
+
+The build writes to `app/static`, which FastAPI serves at the root path. For frontend development with hot reload, run the API and `npm run dev` in `frontend/`; Vite proxies `/documents`, `/rag`, and `/health` to port 8000.
 
 Run the API from Bash:
 
@@ -100,6 +116,7 @@ Keep Ollama running while using the app. It calls the local Ollama server first.
 - `POST /documents/upload?process=true`: upload and process a PDF/DOCX.
 - `GET /documents`: list uploaded documents.
 - `GET /documents/{document_id}`: get document metadata.
+- `DELETE /documents/{document_id}`: remove a document, its stored file, and its vector index entries.
 - `GET /rag/search?query=...`: semantic search.
 - `POST /rag/query`: ask a question.
 - `POST /rag/summarize`: summarize a document.
@@ -155,7 +172,16 @@ Current tests cover:
 - Chunking with page references.
 - Local extractive answer behavior.
 
+Build and type-check the frontend:
+
+```bash
+cd frontend
+npm run build
+```
+
 ## Docker
+
+The image is built in two stages: Node compiles the React studio, then the Python image serves the API and built assets together.
 
 Build:
 
@@ -198,4 +224,4 @@ Minimal cloud mapping:
 
 ## Resume Description
 
-Built an AI document Q&A RAG platform with Python, E5 embeddings, FAISS vector search, and local Ollama generation. Implemented PDF/DOCX extraction, overlapping chunking, semantic retrieval, source-grounded answers, and optional GPT-4o fallback.
+Built an AI document Q&A RAG platform with Python, E5 embeddings, FAISS vector search, and local Ollama generation, plus a custom React/Vite studio with upload progress, streaming-ready chat, and expandable source citations. Implemented PDF/DOCX extraction, overlapping chunking, semantic retrieval, source-grounded answers, and optional GPT-4o fallback.

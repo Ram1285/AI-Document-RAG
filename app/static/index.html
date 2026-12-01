@@ -1,355 +1,45 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#f6f7f9" />
-  <title>DocuChat</title>
-  <style>
-    :root {
-      color-scheme: light;
-      --ink: #202a36;
-      --muted: #728093;
-      --line: #e3e8ee;
-      --paper: #ffffff;
-      --canvas: #f6f7f9;
-      --accent: #326b59;
-      --accent-dark: #285646;
-      --soft-green: #edf5f0;
-      --danger: #a64040;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: var(--canvas);
-      color: var(--ink);
-      font: 15px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
-    main { width: min(100% - 36px, 720px); margin: 0 auto; padding: 58px 0 72px; }
-    .brand { display: flex; align-items: center; gap: 11px; margin-bottom: 42px; }
-    .brand-mark {
-      display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px;
-      color: white; background: var(--accent); font-size: 19px; font-weight: 700;
-    }
-    .brand-name { font-size: 16px; font-weight: 650; letter-spacing: -.02em; }
-    h1 { margin: 0; font-size: clamp(28px, 5vw, 38px); line-height: 1.2; letter-spacing: -.04em; font-weight: 650; }
-    .intro { margin: 10px 0 27px; color: var(--muted); font-size: 16px; }
-    .panel { padding: 23px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); box-shadow: 0 4px 18px #25364a08; }
-    .section-label { display: block; margin-bottom: 12px; color: #485667; font-size: 13px; font-weight: 650; }
-    .upload-row { display: flex; align-items: center; gap: 12px; }
-    .file-picker { min-width: 0; flex: 1; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); background: white; font: inherit; }
-    input[type="file"]::file-selector-button { margin-right: 12px; padding: 7px 10px; border: 0; border-radius: 6px; background: #f0f2f4; color: var(--ink); font: inherit; cursor: pointer; }
-    button { border: 0; border-radius: 9px; padding: 11px 16px; background: var(--accent); color: white; font: inherit; font-weight: 600; cursor: pointer; transition: background .15s, opacity .15s; }
-    button:hover:not(:disabled) { background: var(--accent-dark); }
-    button:disabled { opacity: .55; cursor: wait; }
-    .hint { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
-    .notice { display: none; margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
-    .notice.show { display: block; }
-    .notice.error { color: var(--danger); background: #fbefef; }
-    .notice.success { color: var(--accent-dark); background: var(--soft-green); }
-    #document-card { display: none; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 14px 15px; border: 1px solid #dce9e0; border-radius: 11px; background: var(--soft-green); }
-    #document-card.visible { display: flex; }
-    .doc-name { overflow: hidden; color: #29493b; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-    .doc-meta { margin-top: 2px; color: #668071; font-size: 12px; }
-    .ready { flex: 0 0 auto; color: var(--accent-dark); font-size: 12px; font-weight: 650; }
-    .divider { height: 1px; margin: 25px 0; background: var(--line); }
-    #ask-section { opacity: .48; transition: opacity .2s; }
-    #ask-section.enabled { opacity: 1; }
-    .question-row { display: flex; align-items: end; gap: 10px; }
-    textarea { display: block; width: 100%; min-height: 48px; max-height: 150px; resize: vertical; padding: 12px; border: 1px solid var(--line); border-radius: 9px; outline: none; color: var(--ink); background: white; font: inherit; }
-    textarea:focus, .file-picker:focus-visible { border-color: #78a391; box-shadow: 0 0 0 3px #326b5915; }
-    #answer-card { display: none; margin-top: 18px; padding: 17px; border: 1px solid var(--line); border-radius: 11px; background: #fbfcfd; }
-    #answer-card.visible { display: block; }
-    .answer-label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-    #answer { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; color: var(--ink); }
-    .chat-message { max-width: 92%; padding: 11px 14px; border-radius: 12px; }
-    .chat-message.user { align-self: flex-end; background: var(--soft-green); }
-    .chat-message.assistant { align-self: flex-start; background: white; border: 1px solid var(--line); }
-    .chat-role { margin-bottom: 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
-    .message-content { overflow-wrap: anywhere; }
-    .chat-message.pending { color: var(--muted); font-style: italic; }
-    #answer p { margin: 0 0 12px; }
-    #answer p:last-child { margin-bottom: 0; }
-    #answer h3, #answer h4, #answer h5 { margin: 18px 0 8px; color: #2b3a47; line-height: 1.3; letter-spacing: -.01em; }
-    #answer h3 { font-size: 17px; }
-    #answer h4 { font-size: 15.5px; }
-    #answer h5 { font-size: 14.5px; }
-    #answer h3:first-child, #answer h4:first-child, #answer h5:first-child { margin-top: 0; }
-    #answer ul, #answer ol { margin: 0 0 12px; padding-left: 21px; }
-    #answer li { margin: 6px 0; padding-left: 2px; }
-    #answer li::marker { color: var(--accent); font-weight: 650; }
-    #answer strong { color: #22303d; font-weight: 650; }
-    #answer code { padding: 1px 5px; border-radius: 4px; background: #edf0f3; color: #33475a; font-size: 13px; }
-    #answer .cite { display: inline-block; margin-left: 2px; color: var(--accent-dark); font-size: 11px; font-weight: 650; vertical-align: super; }
-    footer { margin-top: 18px; color: #8a96a5; text-align: center; font-size: 12px; }
-    @media (max-width: 560px) {
-      main { padding-top: 32px; }
-      .brand { margin-bottom: 32px; }
-      .panel { padding: 17px; }
-      .upload-row { align-items: stretch; flex-direction: column; }
-      .question-row { align-items: stretch; flex-direction: column; }
-      .question-row button { align-self: flex-end; }
-      #document-card { align-items: flex-start; }
-    }
-  </style>
-</head>
-<body>
-  <main>
-    <header class="brand" aria-label="DocuChat home">
-      <div class="brand-mark" aria-hidden="true">D</div>
-      <div class="brand-name">DocuChat</div>
-    </header>
-
-    <h1>Ask your document</h1>
-    <p class="intro">Upload a file, then get answers grounded in its contents.</p>
-
-    <section class="panel" aria-label="Document upload and questions">
-      <form id="upload-form">
-        <label class="section-label" for="file-input">Your document</label>
-        <div class="upload-row">
-          <input class="file-picker" id="file-input" name="file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required />
-          <button id="upload-button" type="submit">Upload document</button>
-        </div>
-        <p class="hint">PDF or DOCX · Up to 10 MB</p>
-      </form>
-      <div id="upload-notice" class="notice" role="status" aria-live="polite"></div>
-      <div id="document-card" aria-live="polite">
-        <div style="min-width:0">
-          <div id="doc-name" class="doc-name"></div>
-          <div id="doc-meta" class="doc-meta"></div>
-        </div>
-        <div class="ready">Ready to ask</div>
-      </div>
-
-      <div class="divider"></div>
-
-      <form id="ask-section">
-        <label class="section-label" for="question-input">Ask a question</label>
-        <div class="question-row">
-          <textarea id="question-input" placeholder="What is this document about?" minlength="3" required disabled></textarea>
-          <button id="ask-button" type="submit" disabled>Ask</button>
-        </div>
-        <p class="hint">Press Enter to ask · Shift+Enter for a new line</p>
-      </form>
-      <div id="answer-card" aria-live="polite">
-        <div class="answer-label">Conversation</div>
-        <div id="answer"></div>
-      </div>
-      <div id="query-notice" class="notice" role="status" aria-live="polite"></div>
-    </section>
-    <footer>Your files stay in this app's configured storage.</footer>
-  </main>
-
-  <script>
-    const uploadForm = document.getElementById('upload-form');
-    const fileInput = document.getElementById('file-input');
-    const uploadButton = document.getElementById('upload-button');
-    const uploadNotice = document.getElementById('upload-notice');
-    const documentCard = document.getElementById('document-card');
-    const askForm = document.getElementById('ask-section');
-    const questionInput = document.getElementById('question-input');
-    const askButton = document.getElementById('ask-button');
-    const answerCard = document.getElementById('answer-card');
-    let activeDocumentId = null;
-    const conversation = [];
-
-    function escapeHtml(text) {
-      const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-      return text.replace(/[&<>"']/g, (character) => entities[character]);
-    }
-
-    function renderInline(text) {
-      return escapeHtml(text)
-        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\[(\d+)\]/g, '<span class="cite">[$1]</span>');
-    }
-
-    function renderMarkdown(markdown) {
-      const lines = markdown.replace(/\r\n/g, '\n').split('\n');
-      const html = [];
-      let list = null;
-      let paragraph = [];
-
-      function closeList() {
-        if (list) {
-          html.push(`</${list}>`);
-          list = null;
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f3eee2" />
+    <script>
+      (() => {
+        const key = 'docuchat.theme'
+        let theme = null
+        try {
+          theme = window.localStorage.getItem(key)
+        } catch {
+          theme = null
         }
-      }
-
-      function flushParagraph() {
-        if (paragraph.length) {
-          html.push(`<p>${renderInline(paragraph.join(' '))}</p>`);
-          paragraph = [];
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         }
-      }
-
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line) {
-          flushParagraph();
-          closeList();
-          continue;
-        }
-
-        const heading = line.match(/^(#{1,3})\s+(.*)$/);
-        if (heading) {
-          flushParagraph();
-          closeList();
-          const tag = heading[1].length === 1 ? 'h3' : heading[1].length === 2 ? 'h4' : 'h5';
-          html.push(`<${tag}>${renderInline(heading[2])}</${tag}>`);
-          continue;
-        }
-
-        const bullet = line.match(/^[-*•]\s+(.*)$/);
-        if (bullet) {
-          flushParagraph();
-          if (list !== 'ul') {
-            closeList();
-            html.push('<ul>');
-            list = 'ul';
-          }
-          html.push(`<li>${renderInline(bullet[1])}</li>`);
-          continue;
-        }
-
-        const numbered = line.match(/^\d+[.)]\s+(.*)$/);
-        if (numbered) {
-          flushParagraph();
-          if (list !== 'ol') {
-            closeList();
-            html.push('<ol>');
-            list = 'ol';
-          }
-          html.push(`<li>${renderInline(numbered[1])}</li>`);
-          continue;
-        }
-
-        if (list) closeList();
-        paragraph.push(line);
-      }
-
-      flushParagraph();
-      closeList();
-      return html.join('');
-    }
-
-    function showNotice(element, message, type) {
-      element.textContent = message;
-      element.className = `notice show ${type}`;
-    }
-
-    async function readError(response) {
-      try {
-        const body = await response.json();
-        return body.detail || body.message || JSON.stringify(body);
-      } catch {
-        return `Request failed (${response.status}).`;
-      }
-    }
-
-    function appendMessage(role, content, pending = false) {
-      const message = document.createElement('article');
-      message.className = `chat-message ${role}${pending ? ' pending' : ''}`;
-      const label = document.createElement('div');
-      label.className = 'chat-role';
-      label.textContent = role === 'user' ? 'You' : 'Assistant';
-      const body = document.createElement('div');
-      body.className = 'message-content';
-      if (role === 'assistant' && !pending) body.innerHTML = renderMarkdown(content);
-      else body.textContent = content;
-      message.append(label, body);
-      document.getElementById('answer').appendChild(message);
-      answerCard.classList.add('visible');
-      message.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      return message;
-    }
-
-    questionInput.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
-      event.preventDefault();
-      if (!askButton.disabled) askForm.requestSubmit();
-    });
-
-    uploadForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (!fileInput.files.length) return;
-      uploadButton.disabled = true;
-      uploadButton.textContent = 'Processing…';
-      uploadNotice.className = 'notice';
-      documentCard.classList.remove('visible');
-      askForm.classList.remove('enabled');
-      answerCard.classList.remove('visible');
-      document.getElementById('answer').replaceChildren();
-      conversation.length = 0;
-      activeDocumentId = null;
-
-      try {
-        const formData = new FormData();
-        formData.append('file', fileInput.files[0]);
-        const response = await fetch('/documents/upload?process=true', { method: 'POST', body: formData });
-        if (!response.ok) throw new Error(await readError(response));
-        const result = await response.json();
-        const doc = result.document;
-        activeDocumentId = doc.id;
-        document.getElementById('doc-name').textContent = doc.original_filename;
-        document.getElementById('doc-meta').textContent = `${doc.page_count} page${doc.page_count === 1 ? '' : 's'} · ${doc.chunk_count} text sections`;
-        documentCard.classList.add('visible');
-        askForm.classList.add('enabled');
-        questionInput.disabled = false;
-        askButton.disabled = false;
-        questionInput.focus();
-        showNotice(uploadNotice, 'Your document is uploaded and ready.', 'success');
-      } catch (error) {
-        showNotice(uploadNotice, error.message || 'Could not upload this document.', 'error');
-      } finally {
-        uploadButton.disabled = false;
-        uploadButton.textContent = 'Upload document';
-      }
-    });
-
-    askForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const question = questionInput.value.trim();
-      if (!question || !activeDocumentId) return;
-      askButton.disabled = true;
-      askButton.textContent = 'Thinking…';
-      document.getElementById('query-notice').className = 'notice';
-      const userMessage = appendMessage('user', question);
-      const pendingMessage = appendMessage('assistant', 'Thinking…', true);
-
-      try {
-        const response = await fetch('/rag/query', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            question,
-            document_id: activeDocumentId,
-            top_k: 4,
-            history: conversation.slice(-8)
-          })
-        });
-        if (!response.ok) throw new Error(await readError(response));
-        const result = await response.json();
-        pendingMessage.remove();
-        appendMessage('assistant', result.answer);
-        conversation.push(
-          { role: 'user', content: question },
-          { role: 'assistant', content: result.answer }
-        );
-        if (conversation.length > 8) conversation.splice(0, conversation.length - 8);
-        questionInput.value = '';
-      } catch (error) {
-        userMessage.remove();
-        pendingMessage.remove();
-        showNotice(document.getElementById('query-notice'), error.message || 'Could not get an answer.', 'error');
-      } finally {
-        askButton.disabled = false;
-        askButton.textContent = 'Ask';
-      }
-    });
-  </script>
-</body>
+        document.documentElement.dataset.theme = theme
+        document.documentElement.style.colorScheme = theme
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute('content', theme === 'dark' ? '#0b1711' : '#f3eee2')
+      })()
+    </script>
+    <meta
+      name="description"
+      content="DocuChat turns dense PDFs and DOCX files into a grounded conversation — with page-level citations, hybrid retrieval, and answers that show their work."
+    />
+    <meta property="og:title" content="DocuChat — Every document, understood." />
+    <meta
+      property="og:description"
+      content="A quieter intelligence for your documents. Ask in plain language, follow every source."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>DocuChat — Every document, understood.</title>
+    <script type="module" crossorigin src="/assets/index-DfomwPs9.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CLzr1kpq.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>DocuChat needs JavaScript enabled to open the reading room.</noscript>
+  </body>
 </html>

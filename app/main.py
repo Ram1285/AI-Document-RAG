@@ -2,7 +2,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.documents import router as documents_router
 from app.api.rag import router as rag_router
@@ -27,9 +28,31 @@ def health_check() -> dict:
     return {"status": "ok", "environment": settings.app_env}
 
 
-@app.get("/", include_in_schema=False)
-def home() -> FileResponse:
-    return FileResponse(Path(__file__).parent / "static" / "index.html")
+STATIC_DIR = Path(__file__).parent / "static"
+STATIC_INDEX = STATIC_DIR / "index.html"
+
+if (STATIC_DIR / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
+
+
+@app.get("/", include_in_schema=False, response_model=None)
+def home() -> FileResponse | JSONResponse:
+    if not STATIC_INDEX.is_file():
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "Frontend build not found. Run `npm install && npm run build` in frontend/."
+            },
+        )
+    return FileResponse(STATIC_INDEX)
+
+
+@app.get("/favicon.svg", include_in_schema=False, response_model=None)
+def favicon() -> FileResponse | JSONResponse:
+    favicon_path = STATIC_DIR / "favicon.svg"
+    if not favicon_path.is_file():
+        return JSONResponse(status_code=404, content={"detail": "Favicon not found."})
+    return FileResponse(favicon_path, media_type="image/svg+xml")
 
 
 app.include_router(documents_router)

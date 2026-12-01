@@ -51,9 +51,38 @@ class FaissVectorStore:
 
         return results
 
+    def remove_documents(self, document_ids: set[str]) -> int:
+        if not self.metadata or not document_ids:
+            return 0
+
+        kept_positions = [
+            position
+            for position, item in enumerate(self.metadata)
+            if item.get("document_id") not in document_ids
+        ]
+        removed = len(self.metadata) - len(kept_positions)
+        if not removed:
+            return 0
+
+        if self.index is not None and kept_positions:
+            vectors = np.vstack(
+                [self.index.reconstruct(position) for position in kept_positions]
+            ).astype("float32")
+            index = faiss.IndexFlatIP(self.index.d)
+            index.add(vectors)
+            self.index = index
+        elif not kept_positions:
+            self.index = None
+
+        self.metadata = [self.metadata[position] for position in kept_positions]
+        self.save()
+        return removed
+
     def save(self) -> None:
         if self.index is not None:
             faiss.write_index(self.index, str(self.index_path))
+        elif self.index_path.exists():
+            self.index_path.unlink()
         self.metadata_path.write_text(json.dumps(self.metadata, indent=2), encoding="utf-8")
 
     def _load(self) -> None:

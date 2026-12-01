@@ -1,5 +1,6 @@
 import re
 from collections import Counter
+from difflib import get_close_matches
 from math import log
 from pathlib import Path
 
@@ -18,22 +19,41 @@ _TOKEN_PATTERN = re.compile(r"\w+", re.UNICODE)
 _BM25_K1 = 1.5
 _BM25_B = 0.75
 _RRF_K = 60
+_QUERY_STOPWORDS = {
+    "a", "an", "and", "are", "about", "be", "by", "can", "did", "do", "does",
+    "for", "from", "how", "in", "is", "it", "of", "on", "or", "the", "their",
+    "this", "that", "these", "those", "to", "was", "were", "what", "when", "where",
+    "which", "who", "why", "with",
+}
 
 
 def _tokenize(text: str) -> list[str]:
     return _TOKEN_PATTERN.findall(text.casefold())
 
 
+def _correct_query(query: str, chunks: list[Chunk]) -> str:
+    vocabulary = sorted({
+        token
+        for chunk in chunks
+        for token in _tokenize(chunk.text)
+    })
+    corrected_tokens = []
+    for token in _tokenize(query):
+        if token in vocabulary or len(token) < 4 or token in _QUERY_STOPWORDS:
+            corrected_tokens.append(token)
+            continue
+
+        match = get_close_matches(token, vocabulary, n=1, cutoff=0.84)
+        corrected_tokens.append(match[0] if match else token)
+
+    return " ".join(corrected_tokens)
+
+
 def _bm25_search(
-    db: Session,
+    chunks: list[Chunk],
     query: str,
     top_n: int,
-    document_id: str | None = None,
 ) -> list[dict]:
-    chunk_query = db.query(Chunk)
-    if document_id:
-        chunk_query = chunk_query.filter(Chunk.document_id == document_id)
-    chunks = chunk_query.all()
     query_terms = set(_tokenize(query))
     if not chunks or not query_terms:
         return []
@@ -150,10 +170,15 @@ def hybrid_search(db: Session, query: str, top_k: int, document_id: str | None =
     settings = get_settings()
     vector_store = _get_vector_store(settings)
     _ensure_indexed(db, vector_store)
-    query_vector = embed_texts([query], is_query=True)
+    chunk_query = db.query(Chunk)
+    if document_id:
+        chunk_query = chunk_query.filter(Chunk.document_id == document_id)
+    chunks = chunk_query.all()
+    corrected_query = _correct_query(query, chunks)
+    query_vector = embed_texts([corrected_query], is_query=True)
     candidate_count = max(top_k * 5, 20)
     dense_results = vector_store.search(query_vector, candidate_count, document_id)
-    sparse_results = _bm25_search(db, query, candidate_count, document_id)
+    sparse_results = _bm25_search(chunks, corrected_query, candidate_count)
     results = _reciprocal_rank_fusion(dense_results, sparse_results, top_k)
 
     enriched = []

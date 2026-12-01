@@ -83,6 +83,71 @@
     #answer code { padding: 1px 5px; border-radius: 4px; background: #edf0f3; color: #33475a; font-size: 13px; }
     #answer .cite { display: inline-block; margin-left: 2px; color: var(--accent-dark); font-size: 11px; font-weight: 650; vertical-align: super; }
     footer { margin-top: 18px; color: #8a96a5; text-align: center; font-size: 12px; }
+
+    /* After upload, the app becomes a viewport-sized chat workspace. */
+    main.document-ready {
+      display: flex;
+      height: 100vh;
+      height: 100dvh;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 22px 0 max(14px, env(safe-area-inset-bottom));
+    }
+    .document-ready .brand { flex: 0 0 auto; margin-bottom: 16px; }
+    .document-ready h1,
+    .document-ready .intro,
+    .document-ready footer,
+    .document-ready #upload-form,
+    .document-ready #upload-notice,
+    .document-ready .divider { display: none; }
+    .document-ready .panel {
+      display: flex;
+      min-height: 0;
+      flex: 1 1 auto;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .document-ready #document-card { order: 0; flex: 0 0 auto; margin: 0 0 12px; }
+    .document-ready #answer-card {
+      order: 1;
+      min-height: 0;
+      flex: 0 0 0;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+    .document-ready #answer {
+      min-height: 0;
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 8px 2px;
+      scroll-behavior: smooth;
+    }
+    .document-ready #ask-section {
+      order: 2;
+      width: 100%;
+      flex: 0 0 auto;
+      margin: auto 0;
+      transition: transform .36s cubic-bezier(.2, .8, .2, 1);
+    }
+    .document-ready #query-notice { order: 3; flex: 0 0 auto; margin: 8px 0 0; }
+    .document-ready.conversation-started #answer-card {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      padding: 15px;
+      border: 1px solid var(--line);
+      background: #fbfcfd;
+    }
+    .document-ready.conversation-started #ask-section { margin: 0; }
+    .document-ready.conversation-started .answer-label { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .document-ready #ask-section { transition: none; }
+      .document-ready #answer { scroll-behavior: auto; }
+    }
     @media (max-width: 560px) {
       main { padding-top: 32px; }
       .brand { margin-bottom: 32px; }
@@ -95,7 +160,7 @@
   </style>
 </head>
 <body>
-  <main>
+  <main id="app-shell">
     <header class="brand" aria-label="DocuChat home">
       <div class="brand-mark" aria-hidden="true">D</div>
       <div class="brand-name">DocuChat</div>
@@ -143,6 +208,7 @@
 
   <script>
     const uploadForm = document.getElementById('upload-form');
+    const appShell = document.getElementById('app-shell');
     const fileInput = document.getElementById('file-input');
     const uploadButton = document.getElementById('upload-button');
     const uploadNotice = document.getElementById('upload-notice');
@@ -263,9 +329,38 @@
       message.append(label, body);
       document.getElementById('answer').appendChild(message);
       answerCard.classList.add('visible');
-      message.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      scrollConversationToBottom();
       return message;
     }
+
+    function scrollConversationToBottom() {
+      const chatLog = document.getElementById('answer');
+      requestAnimationFrame(() => {
+        chatLog.scrollTo({ top: chatLog.scrollHeight, behavior: 'smooth' });
+      });
+    }
+
+    function moveComposerToBottom() {
+      if (appShell.classList.contains('conversation-started')) return;
+      const before = askForm.getBoundingClientRect();
+      appShell.classList.add('conversation-started');
+      const after = askForm.getBoundingClientRect();
+      const offset = before.top - after.top;
+      if (!offset || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      askForm.style.transition = 'none';
+      askForm.style.transform = `translateY(${offset}px)`;
+      requestAnimationFrame(() => {
+        askForm.style.transition = '';
+        askForm.style.transform = '';
+      });
+    }
+
+    function resizeQuestionInput() {
+      questionInput.style.height = 'auto';
+      questionInput.style.height = `${Math.min(questionInput.scrollHeight, 150)}px`;
+    }
+
+    questionInput.addEventListener('input', resizeQuestionInput);
 
     questionInput.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
@@ -279,6 +374,7 @@
       uploadButton.disabled = true;
       uploadButton.textContent = 'Processing…';
       uploadNotice.className = 'notice';
+      appShell.classList.remove('document-ready', 'conversation-started');
       documentCard.classList.remove('visible');
       askForm.classList.remove('enabled');
       answerCard.classList.remove('visible');
@@ -294,9 +390,11 @@
         const result = await response.json();
         const doc = result.document;
         activeDocumentId = doc.id;
+        appShell.classList.add('document-ready');
         document.getElementById('doc-name').textContent = doc.original_filename;
         document.getElementById('doc-meta').textContent = `${doc.page_count} page${doc.page_count === 1 ? '' : 's'} · ${doc.chunk_count} text sections`;
         documentCard.classList.add('visible');
+        answerCard.classList.add('visible');
         askForm.classList.add('enabled');
         questionInput.disabled = false;
         askButton.disabled = false;
@@ -317,6 +415,7 @@
       askButton.disabled = true;
       askButton.textContent = 'Thinking…';
       document.getElementById('query-notice').className = 'notice';
+      moveComposerToBottom();
       const userMessage = appendMessage('user', question);
       const pendingMessage = appendMessage('assistant', 'Thinking…', true);
 
@@ -341,9 +440,11 @@
         );
         if (conversation.length > 8) conversation.splice(0, conversation.length - 8);
         questionInput.value = '';
+        questionInput.style.height = '';
       } catch (error) {
         userMessage.remove();
         pendingMessage.remove();
+        if (!conversation.length) appShell.classList.remove('conversation-started');
         showNotice(document.getElementById('query-notice'), error.message || 'Could not get an answer.', 'error');
       } finally {
         askButton.disabled = false;

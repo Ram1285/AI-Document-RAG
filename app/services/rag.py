@@ -136,6 +136,11 @@ def _ensure_indexed(db: Session, vector_store: FaissVectorStore) -> None:
     vector_store.add(vectors, metadata)
 
 
+def remove_document_from_index(settings, document_id: str) -> int:
+    vector_store = _get_vector_store(settings)
+    return vector_store.remove_documents({document_id})
+
+
 def process_document(db: Session, document_id: str, file_path: str) -> dict:
     settings = get_settings()
     pages = extract_text_by_page(Path(file_path))

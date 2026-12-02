@@ -40,6 +40,13 @@ def list_documents(db: Session) -> list[Document]:
     return db.query(Document).order_by(Document.created_at.desc()).all()
 
 
+def delete_document(db: Session, document_id: str) -> Document:
+    document = get_document(db, document_id)
+    db.delete(document)
+    db.commit()
+    return document
+
+
 def replace_chunks(db: Session, document_id: str, chunks: list[dict]) -> None:
     db.query(Chunk).filter(Chunk.document_id == document_id).delete()
     for chunk in chunks:

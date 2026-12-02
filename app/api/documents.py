@@ -1,3 +1,6 @@
+import logging
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
@@ -5,10 +8,17 @@ from app.core.config import Settings, get_settings
 from app.core.security import require_api_key
 from app.models.database import get_db
 from app.models.schemas import DocumentOut
-from app.services.cloud_storage import upload_file_to_s3
+from app.services.cloud_storage import delete_file_from_s3, upload_file_to_s3
 from app.services.document_storage import save_uploaded_document
-from app.services.rag import process_document
-from app.services.repository import create_document, get_document, list_documents
+from app.services.rag import process_document, remove_document_from_index
+from app.services.repository import (
+    create_document,
+    delete_document,
+    get_document,
+    list_documents,
+)
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/documents", tags=["documents"], dependencies=[Depends(require_api_key)])
 
@@ -59,3 +69,31 @@ def get_document_by_id(document_id: str, db: Session = Depends(get_db)):
         return get_document(db, document_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.delete("/{document_id}")
+def delete_document_by_id(
+    document_id: str,
+    settings: Settings = Depends(get_settings),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        document = delete_document(db, document_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    try:
+        Path(document.local_path).unlink(missing_ok=True)
+        delete_file_from_s3(document.local_path, settings=settings)
+    except Exception:
+        logger.exception("Could not remove stored file for document %s", document_id)
+
+    try:
+        remove_document_from_index(settings, document_id)
+    except Exception:
+        logger.exception("Could not remove vectors for document %s", document_id)
+
+    return {
+        "message": "Document deleted successfully",
+        "document_id": document_id,
+    }

@@ -1,0 +1,137 @@
+.method {
+  padding-top: clamp(68px, 8vw, 112px);
+}
+
+.method__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.method-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 382px;
+  overflow: hidden;
+  padding: 29px 27px 25px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 253, 247, 0.68);
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 0.3s ease,
+    box-shadow 0.45s ease;
+}
+
+.method-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.method-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.method-card__num {
+  color: var(--moss);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.method-card__icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--sage-soft);
+  color: var(--accent);
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.method-card:hover .method-card__icon {
+  transform: rotate(-7deg) scale(1.04);
+}
+
+.method-card__body {
+  margin-top: auto;
+  padding-top: 58px;
+}
+
+.method-card h3 {
+  max-width: 12ch;
+  margin: 0 0 13px;
+  font-family: var(--font-display);
+  font-size: clamp(1.62rem, 2vw, 1.95rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.method-card p {
+  max-width: 31ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.method-card__note {
+  margin-top: 26px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  color: var(--moss);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.method-card__ghost {
+  position: absolute;
+  right: 17px;
+  bottom: -30px;
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 8rem;
+  line-height: 1;
+  opacity: 0.055;
+  pointer-events: none;
+}
+
+.method-card--dark {
+  border-color: transparent;
+  background:
+    radial-gradient(130% 120% at 100% 0%, rgba(58, 104, 80, 0.42), transparent 58%),
+    var(--forest);
+  color: var(--on-forest);
+}
+
+.method-card--dark .method-card__num {
+  color: rgba(246, 241, 230, 0.6);
+}
+
+.method-card--dark .method-card__icon {
+  background: rgba(246, 241, 230, 0.1);
+  color: var(--on-forest);
+}
+
+.method-card--dark p {
+  color: rgba(246, 241, 230, 0.72);
+}
+
+.method-card--dark .method-card__note {
+  border-color: rgba(246, 241, 230, 0.16);
+  color: rgba(246, 241, 230, 0.55);
+}
+
+.method-card--dark .method-card__ghost {
+  color: var(--on-forest);
+  opacity: 0.08;
+}

@@ -2,8 +2,8 @@
    MIT License, Copyright (c) OnCloud125252 (OnCloud) */
 
 .theme-plus {
-  --theme-plus-size: 2.5rem;
-  --theme-plus-corner: 0.9rem;
+  --theme-plus-size: 2rem;
+  --theme-plus-corner: 0.7rem;
   position: relative;
   display: flex;
   flex: none;
@@ -13,6 +13,7 @@
   height: var(--theme-plus-size);
   padding: 0;
   border: 1px solid #ffffff;
+  border-radius: 50%;
   background-color: #000000;
   overflow: hidden;
 }
@@ -47,6 +48,22 @@
   z-index: 1;
   transition-timing-function: ease-in-out;
   transition-duration: 0.2s;
+}
+
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition-property: color, background, border-color, box-shadow, fill, stroke, filter, transform !important;
+  transition-duration: 420ms !important;
+  transition-timing-function: ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transitioning *,
+  html.theme-transitioning *::before,
+  html.theme-transitioning *::after {
+    transition-duration: 1ms !important;
+  }
 }
 
 .theme-plus:hover > .theme-plus__icon,

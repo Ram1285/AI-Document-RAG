@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.documents import router as documents_router
+from app.api.evaluation import router as evaluation_router
 from app.api.rag import router as rag_router
 from app.core.config import get_settings
 from app.models.database import init_db
@@ -47,6 +48,18 @@ def home() -> FileResponse | JSONResponse:
     return FileResponse(STATIC_INDEX)
 
 
+@app.get("/monitoring", include_in_schema=False, response_model=None)
+def monitoring_page() -> FileResponse | JSONResponse:
+    if not STATIC_INDEX.is_file():
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "Frontend build not found. Run `npm install && npm run build` in frontend/."
+            },
+        )
+    return FileResponse(STATIC_INDEX)
+
+
 @app.get("/favicon.svg", include_in_schema=False, response_model=None)
 def favicon() -> FileResponse | JSONResponse:
     favicon_path = STATIC_DIR / "favicon.svg"
@@ -57,3 +70,4 @@ def favicon() -> FileResponse | JSONResponse:
 
 app.include_router(documents_router)
 app.include_router(rag_router)
+app.include_router(evaluation_router)

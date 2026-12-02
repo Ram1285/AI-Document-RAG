@@ -34,6 +34,7 @@ class QueryRequest(BaseModel):
     document_id: str | None = None
     top_k: int = Field(default=4, ge=1, le=10)
     history: list[ConversationMessage] = Field(default_factory=list, max_length=8)
+    version: Literal["v1_basic", "v2_hybrid", "v3_reranked"] = "v3_reranked"
 
 
 class QueryResponse(BaseModel):

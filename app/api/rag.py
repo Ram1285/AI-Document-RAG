@@ -17,6 +17,7 @@ async def query_documents(payload: QueryRequest, db: Session = Depends(get_db)) 
         top_k=payload.top_k,
         document_id=payload.document_id,
         history=[message.model_dump() for message in payload.history],
+        version=payload.version,
     )
 
 
@@ -39,4 +40,5 @@ async def summarize_document(payload: QueryRequest, db: Session = Depends(get_db
         top_k=payload.top_k,
         document_id=payload.document_id,
         history=[message.model_dump() for message in payload.history],
+        version=payload.version,
     )

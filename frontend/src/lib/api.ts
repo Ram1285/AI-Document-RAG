@@ -43,7 +43,12 @@ export const runEvaluation = (dataset_name: string, versions: string[]) => evalR
 export const rateFaithfulness = (runId: string, version: string, exampleIndex: number, faithfulness: number) => evalRequest(`/evaluation/runs/${runId}/faithfulness/${version}/${exampleIndex}`, {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({faithfulness})})
 
 const ACCESS_KEY_STORAGE = 'docuchat.access-key'
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 let memoryAccessKey = ''
+
+function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -113,7 +118,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   let response: Response
   try {
-    response = await fetch(path, { ...init, headers })
+    response = await fetch(apiUrl(path), { ...init, headers })
   } catch {
     throw new ApiError('The server could not be reached. Check that the API is running and try again.', 0)
   }
@@ -171,7 +176,7 @@ export function uploadDocument(
 ): Promise<DocumentRecord> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', '/documents/upload?process=true')
+    xhr.open('POST', apiUrl('/documents/upload?process=true'))
     xhr.responseType = 'text'
     xhr.timeout = 10 * 60 * 1000
 
@@ -220,7 +225,7 @@ export function uploadDocument(
 
 export async function checkHealth(): Promise<boolean> {
   try {
-    const response = await fetch('/health', { headers: { Accept: 'application/json' } })
+    const response = await fetch(apiUrl('/health'), { headers: { Accept: 'application/json' } })
     return response.ok
   } catch {
     return false

@@ -84,7 +84,7 @@ npm ci
 npm run build
 ```
 
-The build writes to `app/static`, which FastAPI serves at the root path. For frontend development with hot reload, run the API and `npm run dev` in `frontend/`; Vite proxies `/documents`, `/rag`, and `/health` to port 8000.
+The build writes to `app/static`, which FastAPI serves at the root path. For frontend development with hot reload, run the API and `npm run dev` in `frontend/`; Vite proxies `/documents`, `/rag`, `/evaluation`, and `/health` to port 8000.
 
 Netlify publishes the checked-in frontend from `app/static` and serves the React app at `/monitoring`. Regenerate and commit `app/static` when changing the frontend. This static deploy does not run FastAPI; document upload, chat, and monitoring data require the API served separately behind the frontend's API routes.
 
@@ -131,7 +131,7 @@ Keep Ollama running while using the app. It calls the local Ollama server first.
 
 ## RAG Evaluation Dashboard
 
-Open the **RAG evaluation** section on the home page. Create a dataset by adding questions, choosing an uploaded document, and selecting the chunks that contain relevant evidence. Save the dataset, select it, and run one or more implemented versions against the same examples. Runs are stored in the application database and can be selected later for comparison.
+Open `/monitoring` (or click **RAG monitoring** in the navigation). Create a dataset by adding questions, choosing an uploaded document, and selecting the chunks that contain relevant evidence. Save the dataset, select it, and run one or more implemented versions against the same examples. Runs are stored in the application database and can be selected later for comparison.
 
 - **V1 Basic RAG:** E5 dense retrieval only.
 - **V2 Hybrid RAG:** E5 dense retrieval + BM25, fused with RRF.
@@ -221,6 +221,19 @@ Run with PostgreSQL:
 ```powershell
 docker compose up --build
 ```
+
+## Netlify Deployment
+
+Netlify serves the React frontend as a static site; it does not run this FastAPI application as a persistent API server. The included `netlify.toml` builds and publishes the frontend, and `frontend/public/_redirects` lets the client-side `/monitoring` route load directly.
+
+Deploy the FastAPI backend separately on a service that supports persistent Python web processes (or deploy the included Docker image). Configure these values:
+
+- In Netlify, set `VITE_API_BASE_URL` to the backend's public origin, for example `https://your-api.example.com`.
+- In the backend service, set `CORS_ALLOWED_ORIGINS` to the exact Netlify site origin, for example `https://your-site.netlify.app`.
+- Configure persistent storage for `data/`, `vector_store/`, and the database. Ephemeral filesystems can lose uploaded documents, indexes, and SQLite data after redeploys or restarts.
+- The deployed backend cannot reach Ollama running on a developer's laptop via `localhost`. Configure a reachable hosted model endpoint or expect the local extractive answer fallback.
+
+Keep provider secrets on the backend; do not put them in `VITE_*` variables, because frontend build variables are shipped to browsers.
 
 ## AWS Deployment
 

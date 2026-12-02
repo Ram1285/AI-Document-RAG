@@ -1,7 +1,11 @@
 [build]
-  publish = "app/static"
+command = "npm --prefix frontend ci && npm --prefix frontend run build"
+publish = "app/static"
+
+[build.environment]
+PYTHON_VERSION = "3.11"
 
 [[redirects]]
-  from = "/monitoring"
-  to = "/index.html"
-  status = 200
+from = "/monitoring"
+to = "/index.html"
+status = 200

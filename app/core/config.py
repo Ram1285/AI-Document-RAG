@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.2:1b"
     app_api_key: str | None = None
+    cors_allowed_origins: str = ""
     database_url: str = "sqlite:///./data/app.db"
     openai_api_key: str | None = None
     openai_api_base_url: str = "https://api.openai.com/v1"

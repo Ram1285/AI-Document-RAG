@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     vector_store_dir: Path = Path("vector_store")
     max_upload_size_mb: int = 10
     embedding_model_name: str = "intfloat/e5-small-v2"
+    reranker_model_name: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
+    reranker_candidate_count: int = 20
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.2:1b"
     app_api_key: str | None = None

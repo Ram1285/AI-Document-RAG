@@ -16,6 +16,7 @@ The project demonstrates a practical retrieval-augmented generation pipeline: do
 - Generate embeddings with E5 (`intfloat/e5-small-v2`) through Sentence Transformers.
 - Store dense vectors in FAISS and retrieve lexical matches with BM25.
 - Fuse dense and sparse rankings with reciprocal-rank fusion (RRF).
+- Re-rank the hybrid candidate set with a cross-encoder before answering.
 - Correct likely misspellings in search queries using the indexed document vocabulary.
 - Store document and chunk metadata in SQLAlchemy models.
 - Use SQLite locally or PostgreSQL/RDS in cloud deployment.
@@ -37,6 +38,7 @@ React studio (Vite) / Swagger UI
   -> Chunking
   -> E5 dense retrieval via FAISS + BM25 sparse retrieval
   -> Reciprocal-rank fusion combines both rankings
+  -> Cross-encoder reranks the best candidates
   -> RAG pipeline
   -> Ollama local model (primary)
   -> Optional GPT-4o fallback
@@ -140,6 +142,8 @@ Important values:
 ```text
 DATABASE_URL=sqlite:///./data/app.db
 EMBEDDING_MODEL_NAME=intfloat/e5-small-v2
+RERANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L6-v2
+RERANKER_CANDIDATE_COUNT=20
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=llama3.2:1b
 OPENAI_API_KEY=
@@ -149,7 +153,7 @@ AWS_REGION=
 AWS_S3_BUCKET=
 ```
 
-The dense embedding model is `intfloat/e5-small-v2`. The app prefixes questions with `query:` and document chunks with `passage:` as required for E5 retrieval. Before dense and sparse search, likely misspellings are matched against the current document vocabulary. BM25 ranks chunks by keyword overlap with term-frequency and document-length weighting. RRF combines the dense and sparse ranked lists so neither model's raw score scale dominates. The first use downloads E5. Existing chunks are automatically re-embedded into a separate model-specific FAISS index the next time a question is asked or a document is processed.
+The dense embedding model is `intfloat/e5-small-v2`. The app prefixes questions with `query:` and document chunks with `passage:` as required for E5 retrieval. Before dense and sparse search, likely misspellings are matched against the current document vocabulary. BM25 ranks chunks by keyword overlap with term-frequency and document-length weighting. RRF combines the dense and sparse ranked lists. A cross-encoder (`cross-encoder/ms-marco-MiniLM-L6-v2`) then reads each query-candidate pair and reorders the top 20 passages before the final results are returned. The first use downloads the E5 and cross-encoder models. Existing chunks are automatically re-embedded into a separate model-specific FAISS index the next time a question is asked or a document is processed.
 
 Ollama is the primary answer model and runs locally. The default `llama3.2:1b` is a smaller, faster option; change `OLLAMA_MODEL` to `llama3.2` for the larger 3B model. The app keeps Ollama loaded for 30 minutes and limits answer generation to 192 tokens. If Ollama is unavailable, GPT-4o is used only when `OPENAI_API_KEY` is configured; that fallback sends the question and retrieved document text to OpenAI and may incur API charges. If no key is configured or GPT-4o also fails, the app selects relevant sentences locally from the retrieved chunks.
 

@@ -7,13 +7,14 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.models.entities import Chunk
 from app.services.chunking import chunk_pages
 from app.services.embeddings import embed_texts
 from app.services.llm import generate_answer
-from app.services.repository import get_chunk, replace_chunks, update_document_processed
+from app.services.repository import replace_chunks, update_document_processed
+from app.services.reranker import rerank_candidates
 from app.services.text_extraction import extract_text_by_page
 from app.services.vector_store import FaissVectorStore
-from app.models.entities import Chunk
 
 _TOKEN_PATTERN = re.compile(r"\w+", re.UNICODE)
 _BM25_K1 = 1.5
@@ -99,7 +100,11 @@ def _bm25_search(
     return sorted(scored_chunks, key=lambda item: item["score"], reverse=True)[:top_n]
 
 
-def _reciprocal_rank_fusion(dense_results: list[dict], sparse_results: list[dict], top_k: int) -> list[dict]:
+def _reciprocal_rank_fusion(
+    dense_results: list[dict],
+    sparse_results: list[dict],
+    top_k: int,
+) -> list[dict]:
     fused_scores: dict[str, float] = {}
     for results in (dense_results, sparse_results):
         for rank, result in enumerate(results, start=1):
@@ -181,28 +186,29 @@ def hybrid_search(db: Session, query: str, top_k: int, document_id: str | None =
     chunks = chunk_query.all()
     corrected_query = _correct_query(query, chunks)
     query_vector = embed_texts([corrected_query], is_query=True)
-    candidate_count = max(top_k * 5, 20)
+    candidate_count = max(top_k, settings.reranker_candidate_count)
     dense_results = vector_store.search(query_vector, candidate_count, document_id)
     sparse_results = _bm25_search(chunks, corrected_query, candidate_count)
-    results = _reciprocal_rank_fusion(dense_results, sparse_results, top_k)
+    fused_results = _reciprocal_rank_fusion(dense_results, sparse_results, candidate_count)
 
-    enriched = []
-    for result in results:
-        chunk = get_chunk(db, result["chunk_id"])
-        if chunk is None:
-            continue
-        enriched.append(
-            {
-                "document_id": chunk.document_id,
-                "chunk_id": chunk.id,
-                "filename": chunk.document.original_filename,
-                "page_number": chunk.page_number,
-                "chunk_index": chunk.chunk_index,
-                "score": result["score"],
-                "text": chunk.text,
-            }
-        )
-    return enriched
+    chunks_by_id = {chunk.id: chunk for chunk in chunks}
+    candidates = []
+    for result in fused_results:
+        chunk = chunks_by_id.get(result["chunk_id"])
+        if chunk is not None:
+            candidates.append(
+                {
+                    "document_id": chunk.document_id,
+                    "chunk_id": chunk.id,
+                    "filename": chunk.document.original_filename,
+                    "page_number": chunk.page_number,
+                    "chunk_index": chunk.chunk_index,
+                    "score": result["score"],
+                    "text": chunk.text,
+                }
+            )
+
+    return rerank_candidates(corrected_query, candidates, top_k)
 
 
 async def answer_question(

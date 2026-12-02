@@ -1,48 +1,58 @@
-/* From Uiverse.io by cuzpq - https://uiverse.io/cuzpq/gentle-goat-72
-   MIT License, Copyright (c) cuzpq
-   Everything below is element source code, scoped to DocuChat. */
+/* From Uiverse.io by OnCloud125252 - https://uiverse.io/OnCloud125252/angry-dragonfly-77
+   MIT License, Copyright (c) OnCloud125252 (OnCloud) */
 
-.theme-switch {
-  --toggle-size: 16px;
-  flex: none;
+.theme-plus {
+  --theme-plus-size: 2.5rem;
+  --theme-plus-corner: 0.9rem;
   position: relative;
-  width: 6.25em;
-  height: 3.125em;
-  margin: 0;
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  width: var(--theme-plus-size);
+  height: var(--theme-plus-size);
   padding: 0;
-  border: 0;
-  border-radius: 99em;
-  background: linear-gradient(to right, #efefef 50%, #2a2a2a 50%) no-repeat;
-  background-size: 205%;
-  background-position: 0;
-  font-size: var(--toggle-size);
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  transition: 0.4s;
+  border: 1px solid #ffffff;
+  background-color: #000000;
+  overflow: hidden;
 }
 
-.theme-switch::before {
-  content: '';
+.theme-plus::before {
   position: absolute;
-  top: 0.438em;
-  left: 0.438em;
-  width: 2.25em;
-  height: 2.25em;
-  border-radius: 50%;
-  background: linear-gradient(to right, #efefef 50%, #2a2a2a 50%) no-repeat;
-  background-size: 205%;
-  background-position: 100%;
-  transition: 0.4s;
+  content: '';
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  border-width: 0 var(--theme-plus-corner) var(--theme-plus-corner) 0;
+  border-style: solid;
+  border-color: transparent #ffffff transparent transparent;
+  transition-timing-function: ease-in-out;
+  transition-duration: 0.2s;
 }
 
-.theme-switch:checked {
-  background-position: 100%;
+.theme-plus:hover {
+  cursor: pointer;
 }
 
-.theme-switch:checked::before {
-  left: calc(100% - 2.25em - 0.438em);
-  background-position: 0;
+.theme-plus:hover::before,
+.theme-plus:focus-visible::before {
+  --theme-plus-corner: calc(var(--theme-plus-size) * 2);
+}
+
+.theme-plus > .theme-plus__icon {
+  width: calc(var(--theme-plus-size) * 0.45);
+  height: calc(var(--theme-plus-size) * 0.45);
+  fill: #ffffff;
+  z-index: 1;
+  transition-timing-function: ease-in-out;
+  transition-duration: 0.2s;
+}
+
+.theme-plus:hover > .theme-plus__icon,
+.theme-plus:focus-visible > .theme-plus__icon {
+  fill: #000000;
+  transform: rotate(180deg);
 }
 
 :root[data-theme='dark'] {
@@ -270,10 +280,6 @@
 }
 
 @media (max-width: 640px) {
-  .site-header .theme-switch {
-    --toggle-size: 9px;
-  }
-
   .site-header__right {
     gap: 10px;
   }

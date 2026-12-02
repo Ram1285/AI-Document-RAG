@@ -1,5 +1,5 @@
-// From Uiverse.io by cuzpq - https://uiverse.io/cuzpq/gentle-goat-72
-// MIT License, Copyright (c) cuzpq
+// From Uiverse.io by OnCloud125252 - https://uiverse.io/OnCloud125252/angry-dragonfly-77
+// MIT License, Copyright (c) OnCloud125252 (OnCloud)
 import { useEffect, useState } from 'react'
 
 type Theme = 'light' | 'dark'
@@ -40,14 +40,24 @@ export function ThemeSwitch() {
   }
 
   return (
-    <input
-      type="checkbox"
-      className="theme-switch"
+    <button
+      type="button"
+      className="theme-plus"
       role="switch"
-      checked={dark}
+      aria-checked={dark}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-      onChange={toggleTheme}
-    />
+      onClick={toggleTheme}
+    >
+      <svg
+        className="theme-plus__icon"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 30 30"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M13.75 23.75V16.25H6.25V13.75H13.75V6.25H16.25V13.75H23.75V16.25H16.25V23.75H13.75Z" />
+      </svg>
+    </button>
   )
 }

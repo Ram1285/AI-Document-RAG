@@ -41,10 +41,6 @@
   gap: 30px;
 }
 
-.site-header .theme-switch {
-  --toggle-size: 10px;
-}
-
 .site-nav__link {
   position: relative;
   padding: 6px 0;

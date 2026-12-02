@@ -25,6 +25,7 @@ The project demonstrates a practical retrieval-augmented generation pipeline: do
 - Search semantically across documents.
 - Summarize documents.
 - Return source chunks with page references when available.
+- Compare Basic, Hybrid, and Cross-Encoder RAG using saved, labeled evaluation runs.
 - Run locally, with Docker, or on AWS EC2.
 - Basic optional bearer-token authentication.
 
@@ -122,6 +123,20 @@ Keep Ollama running while using the app. It calls the local Ollama server first.
 - `GET /rag/search?query=...`: semantic search.
 - `POST /rag/query`: ask a question.
 - `POST /rag/summarize`: summarize a document.
+- `GET /evaluation/versions`: list implemented and planned RAG versions.
+- `/evaluation/datasets` and `/evaluation/runs`: save labeled benchmarks and historical comparisons.
+- `PUT /evaluation/runs/{run_id}/faithfulness/{version}/{example_index}`: save a human faithfulness judgment.
+
+## RAG Evaluation Dashboard
+
+Open the **RAG evaluation** section on the home page. Create a dataset by adding questions, choosing an uploaded document, and selecting the chunks that contain relevant evidence. Save the dataset, select it, and run one or more implemented versions against the same examples. Runs are stored in the application database and can be selected later for comparison.
+
+- **V1 Basic RAG:** E5 dense retrieval only.
+- **V2 Hybrid RAG:** E5 dense retrieval + BM25, fused with RRF.
+- **V3 Hybrid + Cross-Encoder:** V2 followed by the existing cross-encoder reranker.
+- **V4 Optimized / fine-tuned:** planned; no results until implemented and evaluated.
+
+Recall@1/3/5/10, MRR, and nDCG@1/3/5/10 use your relevant chunk labels. Response latency measures the complete request, including retrieval and answer generation. The first run may include model startup/download time. Faithfulness is a human binary judgment against the displayed answer and retrieved evidence; it remains pending until every answer in that version’s run is reviewed. No example or placeholder metric values are generated.
 
 Example query body:
 

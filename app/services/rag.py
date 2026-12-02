@@ -176,7 +176,17 @@ def process_document(db: Session, document_id: str, file_path: str) -> dict:
     return {"page_count": len(pages), "chunk_count": len(chunks)}
 
 
-def hybrid_search(db: Session, query: str, top_k: int, document_id: str | None = None) -> list[dict]:
+RAG_VERSIONS = {
+    "v1_basic": {"label": "Basic RAG (V1)", "status": "implemented", "description": "E5 dense retrieval"},
+    "v2_hybrid": {"label": "Hybrid RAG (V2)", "status": "implemented", "description": "E5 dense + BM25 with RRF"},
+    "v3_reranked": {"label": "Hybrid + Cross-Encoder (V3)", "status": "implemented", "description": "V2 retrieval followed by cross-encoder reranking"},
+    "v4_optimized": {"label": "Optimized / fine-tuned (V4)", "status": "planned", "description": "Future retrieval, prompt, or model improvements"},
+}
+
+
+def hybrid_search(db: Session, query: str, top_k: int, document_id: str | None = None, version: str = "v3_reranked") -> list[dict]:
+    if version not in RAG_VERSIONS or RAG_VERSIONS[version]["status"] != "implemented":
+        raise ValueError(f"RAG version '{version}' is not implemented")
     settings = get_settings()
     vector_store = _get_vector_store(settings)
     _ensure_indexed(db, vector_store)
@@ -184,12 +194,15 @@ def hybrid_search(db: Session, query: str, top_k: int, document_id: str | None =
     if document_id:
         chunk_query = chunk_query.filter(Chunk.document_id == document_id)
     chunks = chunk_query.all()
-    corrected_query = _correct_query(query, chunks)
+    corrected_query = _correct_query(query, chunks) if version != "v1_basic" else query
     query_vector = embed_texts([corrected_query], is_query=True)
     candidate_count = max(top_k, settings.reranker_candidate_count)
     dense_results = vector_store.search(query_vector, candidate_count, document_id)
-    sparse_results = _bm25_search(chunks, corrected_query, candidate_count)
-    fused_results = _reciprocal_rank_fusion(dense_results, sparse_results, candidate_count)
+    if version == "v1_basic":
+        fused_results = dense_results[:top_k]
+    else:
+        sparse_results = _bm25_search(chunks, corrected_query, candidate_count)
+        fused_results = _reciprocal_rank_fusion(dense_results, sparse_results, candidate_count)
 
     chunks_by_id = {chunk.id: chunk for chunk in chunks}
     candidates = []
@@ -208,7 +221,9 @@ def hybrid_search(db: Session, query: str, top_k: int, document_id: str | None =
                 }
             )
 
-    return rerank_candidates(corrected_query, candidates, top_k)
+    if version == "v3_reranked":
+        return rerank_candidates(corrected_query, candidates, top_k)
+    return candidates[:top_k]
 
 
 async def answer_question(
@@ -217,6 +232,7 @@ async def answer_question(
     top_k: int,
     document_id: str | None = None,
     history: list[dict] | None = None,
+    version: str = "v3_reranked",
 ) -> dict:
     history = history or []
     recent_context = [
@@ -225,7 +241,7 @@ async def answer_question(
         if message.get("role") in {"user", "assistant"}
     ]
     retrieval_query = " ".join([question, *recent_context])
-    sources = hybrid_search(db, query=retrieval_query, top_k=top_k, document_id=document_id)
+    sources = hybrid_search(db, query=retrieval_query, top_k=top_k, document_id=document_id, version=version)
     context = "\n\n".join(
         (
             f"Source {index + 1} (page {source['page_number'] or 'n/a'}, "

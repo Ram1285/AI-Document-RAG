@@ -13,6 +13,7 @@ import './styles/sections.css'
 import './styles/animations.css'
 import './styles/responsive.css'
 import './styles/theme.css'
+import './styles/evaluation.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(

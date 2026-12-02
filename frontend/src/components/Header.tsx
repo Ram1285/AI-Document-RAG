@@ -6,6 +6,7 @@ import { Wordmark } from './Wordmark'
 const NAV_ITEMS = [
   { label: 'The method', href: '#method' },
   { label: 'The studio', href: '#studio' },
+  { label: 'RAG monitoring', href: '/monitoring' },
   { label: 'Why DocuChat', href: '#difference' },
   { label: 'Questions', href: '#questions' },
 ]

@@ -27,6 +27,21 @@ export interface ConversationTurn {
   content: string
 }
 
+export interface EvalChunk { id: string; chunk_index: number; page_number: number | null; text: string }
+export interface EvalExample { question: string; document_id: string; relevant_chunk_ids: string[] }
+export interface EvalVersion { id: string; label: string; status: string; description: string }
+export interface EvalGroup { version: string; metrics: Record<string, number | null>; examples: Array<{example_index: number; question: string; answer: string; faithfulness: number | null; sources?: Array<{filename:string;page_number:number|null;text:string}>}> }
+export interface EvalRun { id: string; dataset_name: string; created_at: string; results: EvalGroup[] }
+
+async function evalRequest<T>(path: string, init?: RequestInit): Promise<T> { return request<T>(path, init) }
+export const listEvalVersions = (): Promise<EvalVersion[]> => evalRequest('/evaluation/versions')
+export const listEvalDatasets = (): Promise<Array<{id:string;name:string;examples:EvalExample[]}>> => evalRequest('/evaluation/datasets')
+export const listEvalRuns = (dataset?: string): Promise<EvalRun[]> => evalRequest(`/evaluation/runs${dataset ? `?dataset_name=${encodeURIComponent(dataset)}` : ''}`)
+export const listEvalChunks = (docId: string): Promise<EvalChunk[]> => evalRequest(`/evaluation/documents/${docId}/chunks`)
+export const saveEvalDataset = (name: string, examples: EvalExample[]) => evalRequest('/evaluation/datasets', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,examples})})
+export const runEvaluation = (dataset_name: string, versions: string[]) => evalRequest<EvalRun>('/evaluation/runs', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataset_name,versions,ks:[1,3,5,10]})})
+export const rateFaithfulness = (runId: string, version: string, exampleIndex: number, faithfulness: number) => evalRequest(`/evaluation/runs/${runId}/faithfulness/${version}/${exampleIndex}`, {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({faithfulness})})
+
 const ACCESS_KEY_STORAGE = 'docuchat.access-key'
 let memoryAccessKey = ''
 

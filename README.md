@@ -86,6 +86,8 @@ npm run build
 
 The build writes to `app/static`, which FastAPI serves at the root path. For frontend development with hot reload, run the API and `npm run dev` in `frontend/`; Vite proxies `/documents`, `/rag`, and `/health` to port 8000.
 
+Netlify publishes the checked-in frontend from `app/static` and serves the React app at `/monitoring`. Regenerate and commit `app/static` when changing the frontend. This static deploy does not run FastAPI; document upload, chat, and monitoring data require the API served separately behind the frontend's API routes.
+
 Run the API from Bash:
 
 ```bash

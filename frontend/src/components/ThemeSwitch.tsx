@@ -33,6 +33,9 @@ export function ThemeSwitch() {
 
   const toggleTheme = () => {
     const nextTheme: Theme = dark ? 'light' : 'dark'
+    const root = document.documentElement
+    root.classList.add('theme-transitioning')
+    window.setTimeout(() => root.classList.remove('theme-transitioning'), 500)
     setTheme(nextTheme)
     try {
       window.localStorage.setItem(STORAGE_KEY, nextTheme)
